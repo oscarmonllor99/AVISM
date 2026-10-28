@@ -8,7 +8,7 @@ Created by Óscar Monllor and Mónica Hernández
 # GENERAL PURPOSE AND SPECIFIC LIBRARIES USED IN THIS MODULE
 import numpy as np
 import os
-from scipy.io import FortranFile as FF
+# from scipy.io import FortranFile as FF
 
 # FUNCTIONS DEFINED IN THIS MODULE:
 
@@ -63,19 +63,19 @@ def read_void_catalogue(it, path='', output_format = 'dictionaries', read_region
             levels = []
             for ilev in range(nlev):
                 this_level = {}
-                lev, ncubes, nvoids, nparents, FF, meandens = void_catalogue.readline().split()
+                lev, ncubes, nvoids, nparents, fill_frac, meandens = void_catalogue.readline().split()
                 lev = int(lev)
                 ncubes = int(ncubes)
                 nvoids = int(nvoids)
                 nparents = int(nparents)
-                FF = float(FF)
+                fill_frac = float(fill_frac)
                 meandens = float(meandens)
                 
                 this_level['level'] = lev
                 this_level['ncubes'] = ncubes
                 this_level['nvoids'] = nvoids
                 this_level['nparents'] = nparents
-                this_level['FF'] = FF
+                this_level['FF'] = fill_frac
                 this_level['meandens'] = meandens
              
                 # read region
@@ -119,8 +119,11 @@ def read_void_catalogue(it, path='', output_format = 'dictionaries', read_region
                 voids=[]
                 for iv in range(nvoids):
                     void = {}
-                    data_line = np.array(void_catalogue.readline().split()).astype('f4')
-                    void['id'] = int(data_line[0])
+                    tokens = void_catalogue.readline().split()
+                    data_line = np.array(tokens, dtype=np.float64)
+                    #integer columns parsed from the text: float32 cannot represent
+                    #integers above 2**24 exactly (IDs would be rounded)
+                    void['id'] = int(tokens[0])
                     if read_region is not None:
                         if void['id'] not in voids_inside:
                             continue
@@ -135,7 +138,7 @@ def read_void_catalogue(it, path='', output_format = 'dictionaries', read_region
                     void['mean_overdensity'] = data_line[9]
                     void['ellipticity'] = data_line[10]
                     void['inv_porosity'] = data_line[11]
-                    void['id_father'] = int(data_line[12])
+                    void['id_father'] = int(tokens[12])
                     void['R_father'] = data_line[13]
                     void['M'] = data_line[14]
                     voids.append(void)
@@ -258,18 +261,19 @@ def read_cubes(it, path='', output_format = 'dictionaries', read_region=None):
             cubevoids=[]
             for iv in range(ncubes):
                 C = {}
-                data_line = np.array(cube_catalogue.readline().split()).astype('f4')
-                C['id'] = int(data_line[0])
-                C['uvoid'] = int(data_line[1])
+                tokens = cube_catalogue.readline().split()
+                data_line = np.array(tokens, dtype=np.float64)
+                C['id'] = int(tokens[0])
+                C['uvoid'] = int(tokens[1])
                 if read_region is not None:
                     if C['uvoid'] not in voids_inside:
                         continue
-                C['ini_ix'] = int(data_line[2])
-                C['end_ix'] = int(data_line[3])
-                C['ini_iy'] = int(data_line[4])
-                C['end_iy'] = int(data_line[5])
-                C['ini_iz'] = int(data_line[6])
-                C['end_iz'] = int(data_line[7])
+                C['ini_ix'] = int(tokens[2])
+                C['end_ix'] = int(tokens[3])
+                C['ini_iy'] = int(tokens[4])
+                C['end_iy'] = int(tokens[5])
+                C['ini_iz'] = int(tokens[6])
+                C['end_iz'] = int(tokens[7])
                 C['ini_rx'] = data_line[8]
                 C['end_rx'] = data_line[9]
                 C['ini_ry'] = data_line[10]
