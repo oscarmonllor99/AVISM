@@ -1,4 +1,3 @@
-
 COMP := $(if $(COMP),$(COMP),1)
 $(info COMP = $(COMP))
 
@@ -9,7 +8,7 @@ HDF5 := $(if $(HDF5),$(HDF5),0)
 $(info HDF5 = $(HDF5))
 
 #### This is an example for a local machine ####
-ifeq ($(COMP),1)          
+ifeq ($(COMP),1)
  FC=gfortran
  FFLAGS=-O3 -march=native -fopenmp -ffast-math -flto=auto
  LIBS=
@@ -17,7 +16,7 @@ ifeq ($(COMP),1)
 endif
 
 #### This is an example for a local machine DEBUGGING ####
-ifeq ($(COMP),2)          
+ifeq ($(COMP),2)
  FC=gfortran
  FFLAGS=-O1 -g -fopenmp -mieee-fp -march=native -fcheck=all -fbounds-check -fbacktrace -ffpe-trap=invalid,zero,overflow
  LIBS=
@@ -30,12 +29,12 @@ SRCDIR     := src
 BINDIR     := bin
 
 # -J is the directory where the .mod files are stored (BIN)
-FFLAGS  += -J $(BINDIR) 
+FFLAGS  += -J $(BINDIR)
 
 # Including HDF5 library if needed
 ifeq ($(HDF5),1)
  INC += -I/usr/include/hdf5/serial/
- LIBS += -L/usr/lib/x86_64-linux-gnu/hdf5/serial/ -lhdf5_serial_fortran -lhdf5hl_fortran
+ LIBS += -L/usr/lib/x86_64-linux-gnu/hdf5/serial/ -lhdf5_serial_fortran -lhdf5_serial
 endif
 
 # cosmokdtree precompiled variables
@@ -47,51 +46,53 @@ FLAGS_ALL = -cpp
 FLAGS_ALL += $(FFLAGS)
 FLAGS_ALL += -Dperiodic=$(PERIODIC) -Dlongint=$(LONGINT) -Ddoubleprecision=$(DOUBLEPRECISION) -Ddimen=$(DIMEN)
 FLAGS_ALL += -Duse_hdf5=$(HDF5)
- 
+
 # EXECUTABLE
 EXEC=avism.x
 
-# OBJECTS
+# OBJECTS (in module-dependency order)
 OBJ=commondata.o kdtree.o particles.o voidfinding.o avism.o
+OBJS=$(addprefix $(BINDIR)/, $(OBJ))
 
-# Just to show the final executable when typing 'make'
+.PHONY: all clean info FORCE
+
+#show the final executable when typing 'make'
 all: $(EXEC)
-
-# make sure that ./bin/ folder exists before any .o goes there
-$(addprefix $(BINDIR)/, $(OBJ)): | $(BINDIR)
 
 $(BINDIR):
 	@mkdir -p $@
 
+#-----------------------------------------------------------------------
+# Build-configuration stamp: rewritten only when the compiler, flags,
+# include paths or libraries change (e.g. COMP=1 -> COMP=2, HDF5=0 -> 1).
+# Every object depends on it, so changing the configuration forces a
+# full rebuild instead of mixing objects compiled with different options.
+#-----------------------------------------------------------------------
+STAMP := $(BINDIR)/.buildconfig
+BUILDCONF := $(FC) $(FLAGS_ALL) $(INC) $(LIBS)
+
+$(STAMP): FORCE | $(BINDIR)
+	@echo '$(BUILDCONF)' | cmp -s - $@ || echo '$(BUILDCONF)' > $@
+
+FORCE:
+
 # COMPILATION
-$(EXEC): $(addprefix $(BINDIR)/, $(OBJ))
-	$(FC) $(FLAGS_ALL) $(addprefix $(BINDIR)/, $(OBJ)) -o $(EXEC) $(LIBS)
+$(EXEC): $(OBJS)
+	$(FC) $(FLAGS_ALL) $(OBJS) -o $(EXEC) $(LIBS)
 
-# Rule for commondata.o
-$(BINDIR)/commondata.o: $(SRCDIR)/commondata.f90
-	$(FC) $(FLAGS_ALL) $(INC) -c -o $(BINDIR)/commondata.o $(SRCDIR)/commondata.f90
+$(BINDIR)/commondata.o:  $(SRCDIR)/commondata.f90  Makefile $(STAMP)
+$(BINDIR)/kdtree.o:      $(SRCDIR)/kdtree.f90      Makefile $(STAMP) $(BINDIR)/commondata.o
+$(BINDIR)/particles.o:   $(SRCDIR)/particles.f90   Makefile $(STAMP) $(BINDIR)/commondata.o $(BINDIR)/kdtree.o
+$(BINDIR)/voidfinding.o: $(SRCDIR)/voidfinding.f90 Makefile $(STAMP) $(BINDIR)/commondata.o $(BINDIR)/kdtree.o $(BINDIR)/particles.o
+$(BINDIR)/avism.o:       $(SRCDIR)/avism.f90       Makefile $(STAMP) $(BINDIR)/commondata.o $(BINDIR)/kdtree.o $(BINDIR)/particles.o $(BINDIR)/voidfinding.o
 
-# Rule for kdtree.o
-$(BINDIR)/kdtree.o: $(SRCDIR)/kdtree.f90
-	$(FC) $(FLAGS_ALL) $(INC) -c -o $(BINDIR)/kdtree.o $(SRCDIR)/kdtree.f90
-
-# Rule for particles.o
-$(BINDIR)/particles.o: $(SRCDIR)/particles.f90
-	$(FC) $(FLAGS_ALL) $(INC) -c -o $(BINDIR)/particles.o $(SRCDIR)/particles.f90
-
-# Rule for voidfinding.o
-$(BINDIR)/voidfinding.o: $(SRCDIR)/voidfinding.f90
-	$(FC) $(FLAGS_ALL) $(INC) -c -o $(BINDIR)/voidfinding.o $(SRCDIR)/voidfinding.f90
-
-
-# Rule for avism.o 
-$(BINDIR)/avism.o: $(SRCDIR)/avism.f90 $(BINDIR)/commondata.o $(BINDIR)/kdtree.o $(BINDIR)/particles.o $(BINDIR)/voidfinding.o
-	$(FC) $(FLAGS_ALL) $(INC) -c -o $(BINDIR)/avism.o $(SRCDIR)/avism.f90
+$(OBJS): | $(BINDIR)
+	$(FC) $(FLAGS_ALL) $(INC) -c -o $@ $(SRCDIR)/$(basename $(notdir $@)).f90
 
 # CLEAN
 clean:
 	rm -f $(SRCDIR)/*.mod $(SRCDIR)/*.o
-	rm -f $(BINDIR)/*.o $(BINDIR)/*.mod $(EXEC) *.mod
+	rm -f $(BINDIR)/*.o $(BINDIR)/*.mod $(STAMP) $(EXEC) *.mod
 
 info:
 	@echo ""
