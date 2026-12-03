@@ -77,6 +77,7 @@ SUBROUTINE READ_HDF5_SNAP(SIMTYPE,ITER,FILES_PER_SNAP,PARTTYPEX, &
 !     HDF5 Fortran interface: required before using H5T_NATIVE_*,
 !     H5F_ACC_RDONLY_F, h5kind_to_type...
 !-----------------------------------------------------------------------
+      status = 0
       CALL h5open_f(status)
       IF (status /= 0) THEN
        WRITE(*,*) 'READ_HDF5_SNAP: h5open_f failed, status =', status
@@ -307,6 +308,7 @@ SUBROUTINE READ_HDF5_SNAP(SIMTYPE,ITER,FILES_PER_SNAP,PARTTYPEX, &
       END DO
 
       IF (ALLOCATED(NUMPART)) DEALLOCATE(NUMPART)
+      CALL h5close_f(status)
 
       NPARTT = LOW2
       WRITE(*,*) '     TOTAL PARTICLES IN ITER=', NPARTT
@@ -314,6 +316,7 @@ SUBROUTINE READ_HDF5_SNAP(SIMTYPE,ITER,FILES_PER_SNAP,PARTTYPEX, &
       IF (NPARTT <= 0) THEN
        WRITE(*,*) 'READ_HDF5_SNAP: no particles of type ', PARTTYPEX, &
                   ' found in snapshot ', ITER
+       CALL h5close_f(status)
        RETURN
       END IF
 
