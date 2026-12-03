@@ -161,7 +161,7 @@ As of today, the code allows for 4 different types of input:
    float32(1:NX,1:NY,1:NZ): zrand
    float32(1:NX,1:NY,1:NZ): Wrand
    ```
-   with nrand the number of randoms, (xrand,yrand,zrand) their 3D position and Wrand the random weights, if applicable.
+   with `nrand` the number of randoms, `(xrand,yrand,zrand)` their 3D position and `Wrand` the random weights, if applicable. Note that a `prepare_rands.py` file is also present in `tools/survey_rands` to demonstrate how to prepare a `rands.dat` file for the DESI BGS sample, for instance.
 
 4. **Grid input:** `Option 2`
    
